@@ -55,6 +55,8 @@ const Tools = () => {
   const insufficient = totalCost > balance;
 
   const runCheck = async () => {
+    toast.error("Under maintenance", { description: "The checker is temporarily unavailable. Please try again later. You have not been charged." });
+    return;
     if (!lines.length) { toast.error("Add at least one card"); return; }
     if (insufficient) {
       toast.error("Insufficient balance", { description: `Need $${totalCost.toFixed(2)}.` });
@@ -139,7 +141,7 @@ const Tools = () => {
               <div className="mt-3 flex items-center gap-2">
                 <Button
                   onClick={runCheck}
-                  disabled={running || !lines.length || insufficient}
+                  disabled={running}
                   className="h-11 flex-1 rounded-lg font-semibold"
                 >
                   {running
