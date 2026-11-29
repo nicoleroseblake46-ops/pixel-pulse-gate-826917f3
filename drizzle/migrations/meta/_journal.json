@@ -92,6 +92,20 @@
       "when": 1795950519625,
       "tag": "0012_protect_balance_and_refund_authority",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795950576777,
+      "tag": "0013_validate_legacy_pending_credit_before_approval",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795950679045,
+      "tag": "0014_reject_missing_paid_order_evidence",
+      "breakpoints": true
     }
   ]
 }
