@@ -85,6 +85,13 @@
       "when": 1793342802278,
       "tag": "0011_telegram_account_linking",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795950519625,
+      "tag": "0012_protect_balance_and_refund_authority",
+      "breakpoints": true
     }
   ]
 }
