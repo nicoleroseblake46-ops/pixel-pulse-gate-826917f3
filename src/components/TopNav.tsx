@@ -19,7 +19,6 @@ const mainNav = [
   { title: "Bases", url: "/bases", icon: Database },
   { title: "RDP", url: "/rdp", icon: MonitorSmartphone },
   { title: "Proxy", url: "/proxy", icon: Network },
-  { title: "Tools", url: "/tools", icon: Wrench, hasDropdown: true },
   { title: "My Orders", url: "/orders", icon: ShoppingBag, hasDropdown: true },
 
   { title: "Tickets", url: "/tickets", icon: MessageSquareText },
