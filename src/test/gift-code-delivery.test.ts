@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { supplierGiftCode, toGiftCodeCartItem } from "@/lib/delivery";
+import { orderWaitingMessage, supplierGiftCode, toGiftCodeCartItem } from "@/lib/delivery";
 
 describe("gift-code-only fulfillment", () => {
   it("strips automatic and full-card delivery fields from cart items", () => {
@@ -32,5 +32,16 @@ describe("gift-code-only fulfillment", () => {
 
   it("keeps an empty gift code pending", () => {
     expect(supplierGiftCode({ gift_code: "   " })).toBeUndefined();
+  });
+
+  it("never treats an admin waiting message as delivered fulfillment", () => {
+    const item = { delivery_message: "Supplier preparing your code", gift_code: "" };
+    expect(supplierGiftCode(item)).toBeUndefined();
+    expect(orderWaitingMessage(item)).toBe(item.delivery_message);
+  });
+
+  it("keeps supplier codes separate from order messages", () => {
+    const item = { gift_code: "SUPPLIER-123", delivery_message: "Supplier preparing your code" };
+    expect(supplierGiftCode(item)).toBe("SUPPLIER-123");
   });
 });

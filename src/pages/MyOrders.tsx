@@ -1,4 +1,4 @@
-import { GIFT_CODE_PENDING, supplierGiftCode } from "@/lib/delivery";
+import { orderWaitingMessage, supplierGiftCode } from "@/lib/delivery";
 import { useEffect, useMemo, useState } from "react";
 import { Clock, PackageCheck, PackageX, Copy, Undo2 } from "lucide-react";
 import { AppLayout } from "@/components/AppLayout";
@@ -19,6 +19,7 @@ interface DeliveredItem {
   meta: string;
   price: number;
   giftCode?: string;
+  waitingMessage: string;
   orderId: string;
   orderedAt: string;
   paymentStatus: string;
@@ -37,6 +38,7 @@ const getCartItems = (metadata: Json) => {
       meta: String(item.meta ?? "Order delivery"),
       price: Number(item.price ?? 0),
       giftCode: supplierGiftCode(item),
+      waitingMessage: orderWaitingMessage(item),
     }));
 };
 
@@ -129,12 +131,12 @@ const MyOrders = () => {
                     {item.paymentStatus === "confirmed" && item.giftCode ? (
                       <div className="flex items-center gap-2">
                         <code className="block max-w-[320px] whitespace-pre-wrap break-words rounded border border-border bg-secondary/40 px-2 py-1 font-mono text-xs">{item.giftCode}</code>
-                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={async () => { await copyToClipboard(item.giftCode!); toast.success("Gift code copied"); }}>
+                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={async () => { if (!item.giftCode) return; await copyToClipboard(item.giftCode); toast.success("Gift code copied"); }}>
                           <Copy className="h-3.5 w-3.5" />
                         </Button>
                       </div>
                     ) : item.paymentStatus === "confirmed" ? (
-                      <span className="text-xs text-muted-foreground">{GIFT_CODE_PENDING}</span>
+                      <span className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{item.waitingMessage}</span>
                     ) : (
                       <span className="font-mono text-xs text-muted-foreground">—</span>
                     )}

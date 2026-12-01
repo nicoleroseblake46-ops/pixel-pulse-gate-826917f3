@@ -484,6 +484,10 @@ export type Database = {
         Args: { _delivery: string; _item_index: number; _payment_id: string }
         Returns: Json
       }
+      admin_set_order_message: {
+        Args: { _item_index: number; _message: string; _payment_id: string }
+        Returns: Json
+      }
       admin_set_user_ban: {
         Args: { _banned: boolean; _user_id: string }
         Returns: Json

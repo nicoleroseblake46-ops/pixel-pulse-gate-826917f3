@@ -92,6 +92,13 @@
       "when": 1796168325802,
       "tag": "0012_gift_code_fulfillment_and_purchase_fix",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796168927980,
+      "tag": "0013_editable_order_waiting_message",
+      "breakpoints": true
     }
   ]
 }

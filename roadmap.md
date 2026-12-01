@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Add admin-editable per-order waiting messages without changing gift-code fulfillment
+- [x] Verify saved waiting messages in admin and customer order views
+
 - [x] Replace all automatic card/proxy delivery with admin-entered gift codes
 - [x] Fix the purchase database aggregate-locking error without changing the design
 - [x] Verify purchase and manual gift-code delivery end to end

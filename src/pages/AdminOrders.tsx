@@ -11,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { supabase } from "@/integrations/supabase/client";
 import { useAdmin } from "@/hooks/use-admin";
 import { toast } from "sonner";
-import { GIFT_CODE_PENDING } from "@/lib/delivery";
+import { orderWaitingMessage } from "@/lib/delivery";
 
 const client = supabase as any;
 
@@ -36,6 +36,7 @@ const getCartItems = (metadata: any): any[] => {
 const AdminOrders = () => {
   const [editKey, setEditKey] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
+  const [editMode, setEditMode] = useState<"code" | "message">("code");
   const [busy, setBusy] = useState(false);
   const [topUp, setTopUp] = useState<{ id: string; username: string } | null>(null);
   const [topUpAmount, setTopUpAmount] = useState("");
@@ -83,6 +84,7 @@ const AdminOrders = () => {
         meta: String(it?.meta ?? ""),
         price: Number(it?.price ?? 0),
         delivery: it?.gift_code ? String(it.gift_code) : "",
+        waitingMessage: orderWaitingMessage(it),
         itemId: String(it?.id ?? ""),
       }));
     }).filter((r) =>
@@ -137,6 +139,17 @@ const AdminOrders = () => {
     });
     if (error) toast.error("Could not save", { description: error.message });
     else { toast.success("Gift code delivered"); setEditKey(null); await load(); }
+    setBusy(false);
+  };
+
+  const saveMessage = async (orderId: string, index: number) => {
+    if (busy) return;
+    setBusy(true);
+    const { error } = await client.rpc("admin_set_order_message", {
+      _payment_id: orderId, _item_index: index, _message: editValue,
+    });
+    if (error) toast.error("Could not save message", { description: error.message });
+    else { toast.success("Order message updated"); setEditKey(null); await load(); }
     setBusy(false);
   };
 
@@ -290,13 +303,14 @@ const AdminOrders = () => {
                             <Textarea
                               value={editValue}
                               onChange={(e) => setEditValue(e.target.value)}
-                              placeholder="Paste the supplier gift code"
-                              aria-label={`Gift code for ${r.name}`}
+                              placeholder={editMode === "code" ? "Paste the supplier gift code" : "Message shown while waiting for the gift code"}
+                              aria-label={`${editMode === "code" ? "Gift code" : "Order message"} for ${r.name}`}
+                              maxLength={editMode === "message" ? 2000 : 4000}
                               className="min-h-[90px] font-mono text-[11px]"
                             />
                             <div className="flex gap-2">
-                              <Button size="sm" disabled={busy || !editValue.trim()} onClick={() => saveDelivery(r.orderId, r.index)}>Deliver gift code</Button>
-                              <Button size="sm" variant="ghost" onClick={() => setEditKey(null)}>Cancel</Button>
+                              <Button size="sm" disabled={busy || (editMode === "code" && !editValue.trim())} onClick={() => editMode === "code" ? saveDelivery(r.orderId, r.index) : saveMessage(r.orderId, r.index)}>{editMode === "code" ? "Deliver gift code" : "Save message"}</Button>
+                              <Button size="sm" variant="ghost" disabled={busy} onClick={() => setEditKey(null)}>Cancel</Button>
                             </div>
                           </div>
                         ) : (
@@ -305,11 +319,16 @@ const AdminOrders = () => {
                               <code className="block max-w-[400px] whitespace-pre-wrap break-words rounded border border-border bg-secondary/40 px-2 py-1 font-mono text-[11px]">
                                 {r.delivery}
                               </code>
-                            ) : <span className="block max-w-[300px] text-xs text-muted-foreground">{GIFT_CODE_PENDING}</span>}
+                            ) : <span className="block max-w-[300px] whitespace-pre-wrap break-words text-xs text-muted-foreground">{r.waitingMessage}</span>}
                             <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]"
-                              onClick={() => { setEditKey(r.key); setEditValue(r.delivery); }}>
+                              disabled={busy}
+                              onClick={() => { setEditMode("code"); setEditKey(r.key); setEditValue(r.delivery); }}>
                               {r.delivery ? "Edit gift code" : "Add gift code"}
                             </Button>
+                            {!r.delivery && <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]" disabled={busy}
+                              onClick={() => { setEditMode("message"); setEditKey(r.key); setEditValue(r.waitingMessage); }}>
+                              Edit message
+                            </Button>}
                           </div>
                         )}
                       </TableCell>

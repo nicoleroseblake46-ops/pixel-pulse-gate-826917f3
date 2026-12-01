@@ -1,5 +1,12 @@
 export const GIFT_CODE_PENDING = "Gift code pending — we’ll add it here after our supplier provides it.";
 
+/** A waiting message is separate from fulfillment and never counts as a code. */
+export const orderWaitingMessage = (item: unknown): string => {
+  if (!item || typeof item !== "object" || Array.isArray(item)) return GIFT_CODE_PENDING;
+  const value = (item as Record<string, unknown>).delivery_message;
+  return typeof value === "string" && value.trim() ? value.trim() : GIFT_CODE_PENDING;
+};
+
 type CartItemShape = {
   id: string;
   name: string;
