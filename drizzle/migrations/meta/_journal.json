@@ -85,6 +85,13 @@
       "when": 1793342802278,
       "tag": "0011_telegram_account_linking",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796115225288,
+      "tag": "0012_harden_checkout_admin_assign",
+      "breakpoints": true
     }
   ]
 }

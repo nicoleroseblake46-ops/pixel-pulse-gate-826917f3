@@ -139,7 +139,7 @@ const AdminProducts = () => {
       extras: form.extras.trim() || null,
       image_url: form.image_url.trim() || null,
       vendor_id: form.vendor_id || null,
-      full_card: isCards ? form.full_card.trim() || null : null,
+      full_card: null,
       host_ip: active === "rdp" ? form.host_ip.trim() || null : null,
       manual_delivery: form.manual_delivery.trim() || null,
     } as any;
@@ -435,7 +435,6 @@ const AdminProducts = () => {
                         </div>
                         <Input placeholder="State / region" value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} />
                         <Input placeholder="City" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
-                        <Input placeholder="Full Card (PAN|MM/YY|CVV) — delivered after purchase" value={form.full_card} onChange={(e) => setForm({ ...form, full_card: e.target.value })} className="md:col-span-3 font-mono" />
                       </div>
                     </>
                   )}
