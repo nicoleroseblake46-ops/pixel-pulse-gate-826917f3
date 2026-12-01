@@ -5,9 +5,9 @@ export type PaymentMethods = Record<CoinKey, PaymentMethod>;
 export const COINS: CoinKey[] = ["BTC", "LTC", "USDT/TRC20"];
 
 export const DEFAULT_METHODS: PaymentMethods = {
-  BTC: { address: "bc1q-demo-0000-not-a-real-address", enabled: true },
-  LTC: { address: "L-DEMO-0000-not-a-real-address", enabled: true },
-  "USDT/TRC20": { address: "T-DEMO-0000-not-a-real-address", enabled: true },
+  BTC: { address: "bc1qrz7zdzjrht9njz24zhpzvyta82yqdpa59cthsq", enabled: true },
+  LTC: { address: "ltc1qu78zvrz0u6n0z4cxn34280p9fag6qrjxunz442", enabled: true },
+  "USDT/TRC20": { address: "TBTM7mbjaptqK2sKr8hxqDSMdmaQawd2t8", enabled: true },
 };
 
 /** Merge stored admin settings over defaults. */

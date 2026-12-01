@@ -15,6 +15,7 @@ const baseItems = [
   { title: "Cards", url: "/cards", icon: CreditCard },
   { title: "Vendors", url: "/vendors", icon: Trophy },
   { title: "Proxy", url: "/proxy", icon: Network },
+  { title: "Tools", url: "/tools", icon: Wrench },
   { title: "RDP", url: "/rdp", icon: MonitorSmartphone },
   
   { title: "My Orders", url: "/orders", icon: ShoppingBag },

@@ -18,18 +18,17 @@ export type Database = {
         Row: {
           key: string
           updated_at: string
-          value: NonNullable<Json>
+          value: Json
         }
-        ComputedFields: never
         Insert: {
           key: string
           updated_at?: string
-          value: NonNullable<Json>
+          value: Json
         }
         Update: {
           key?: string
           updated_at?: string
-          value?: NonNullable<Json>
+          value?: Json
         }
         Relationships: []
       }
@@ -42,7 +41,7 @@ export type Database = {
           confirmed_at: string | null
           created_at: string
           id: string
-          metadata: NonNullable<Json>
+          metadata: Json
           refund_reason: string | null
           refund_requested_at: string | null
           refund_status: string | null
@@ -52,7 +51,6 @@ export type Database = {
           user_id: string
           wallet_address: string
         }
-        ComputedFields: never
         Insert: {
           amount: number
           bonus_amount?: number
@@ -61,7 +59,7 @@ export type Database = {
           confirmed_at?: string | null
           created_at?: string
           id?: string
-          metadata?: NonNullable<Json>
+          metadata?: Json
           refund_reason?: string | null
           refund_requested_at?: string | null
           refund_status?: string | null
@@ -79,7 +77,7 @@ export type Database = {
           confirmed_at?: string | null
           created_at?: string
           id?: string
-          metadata?: NonNullable<Json>
+          metadata?: Json
           refund_reason?: string | null
           refund_requested_at?: string | null
           refund_status?: string | null
@@ -125,7 +123,6 @@ export type Database = {
           vendor_id: string | null
           zip: string | null
         }
-        ComputedFields: never
         Insert: {
           bank?: string | null
           bin?: string | null
@@ -211,7 +208,6 @@ export type Database = {
           id: string
           username: string | null
         }
-        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           balance?: number
@@ -236,7 +232,6 @@ export type Database = {
           linked_at: string
           user_id: string
         }
-        ComputedFields: never
         Insert: {
           chat_id: number
           linked_at?: string
@@ -263,7 +258,6 @@ export type Database = {
           token_hash: string
           user_id: string
         }
-        ComputedFields: never
         Insert: {
           expires_at: string
           token_hash: string
@@ -290,7 +284,6 @@ export type Database = {
           created_at: string
           ticket_ref: string | null
         }
-        ComputedFields: never
         Insert: {
           chat_id: number
           created_at?: string
@@ -315,7 +308,6 @@ export type Database = {
           updated_at: string
           user_id: string
         }
-        ComputedFields: never
         Insert: {
           admin_reply?: string | null
           created_at?: string
@@ -349,7 +341,6 @@ export type Database = {
           title: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           category?: string
           created_at?: string
@@ -375,7 +366,6 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -405,7 +395,6 @@ export type Database = {
           sort_order: number
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           bio?: string | null
@@ -447,7 +436,6 @@ export type Database = {
           user_agent: string | null
           user_id: string | null
         }
-        ComputedFields: never
         Insert: {
           country?: string | null
           created_at?: string
@@ -519,7 +507,7 @@ export type Database = {
         Args: { _cart_total: number; _items: Json }
         Returns: string
       }
-      refresh_card_bases: { Args: Record<PropertyKey, never>; Returns: number }
+      refresh_card_bases: { Args: never; Returns: number }
       refund_checker_fee: {
         Args: { _count: number; _price_per_check: number }
         Returns: number

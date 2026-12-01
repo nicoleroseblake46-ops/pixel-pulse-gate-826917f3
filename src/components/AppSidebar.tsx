@@ -12,6 +12,7 @@ const baseItems = [
   { title: "Cards", url: "/cards", icon: CreditCard, accent: "primary" },
   { title: "Vendors", url: "/vendors", icon: Trophy, accent: "accent" },
   { title: "Proxy", url: "/proxy", icon: Network, accent: "primary" },
+  { title: "Tools", url: "/tools", icon: Wrench, accent: "accent" },
   { title: "RDP", url: "/rdp", icon: MonitorSmartphone, accent: "primary" },
   { title: "Logs", url: "/logs", icon: ScrollText, accent: "accent" },
   { title: "My Orders", url: "/orders", icon: ShoppingBag, accent: "primary" },

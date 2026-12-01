@@ -22,12 +22,30 @@ const manual = (p: AnyProduct) => {
   return v || undefined;
 };
 
-/** Limited summary only: no card number, CVV, name, address, email or phone. */
-export const buildCardDelivery = (p: AnyProduct, _existingCard?: string) => {
+/** Full card payload: PAN|EXP|CVV plus complete cardholder identity. */
+export const buildCardDelivery = (p: AnyProduct, existingCard?: string) => {
+  const override = manual(p);
+  if (override) return override;
   const parts: string[] = [];
-  push(parts, "BASE", clean(p.name));
+  const fullCard = clean(p.full_card) || clean(existingCard);
+  const [pan, cardExp, cvv] = (fullCard || "").split("|").map((s) => s?.trim());
+
+  push(parts, "CARD", fullCard);
+  push(parts, "NUMBER", pan);
+  push(parts, "EXP", cardExp || clean(p.exp));
+  push(parts, "CVV", cvv);
+  push(parts, "NAME", clean(p.seller));
+  push(parts, "ADDRESS", [clean(p.city), clean(p.state), clean(p.zip)].filter(Boolean).join(", "));
   push(parts, "COUNTRY", clean(p.country));
+  push(parts, "EMAIL", pick(p.extras, "EMAIL"));
+  push(parts, "PHONE", pick(p.extras, "PHONE"));
+  push(parts, "BANK", clean(p.bank));
+  push(parts, "BIN", clean(p.bin));
   push(parts, "TYPE", [p.brand, p.card_type, p.level].map(clean).filter(Boolean).join(" · "));
+  push(parts, "BASE", clean(p.name));
+  const validMatch = String(p.name ?? "").match(/(\d{2,3})\s*%\s*valid/i);
+  push(parts, "VALIDITY", validMatch ? `${validMatch[1]}%` : clean(p.valid));
+
   return parts.length ? parts.join(" | ") : undefined;
 };
 

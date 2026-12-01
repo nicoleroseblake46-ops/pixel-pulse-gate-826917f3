@@ -19,6 +19,7 @@ import AdminProducts from "./pages/AdminProducts";
 import AdminHub from "./pages/AdminHub";
 import ResetPassword from "./pages/ResetPassword";
 import { Sales, Cards, Proxy, RDP } from "./pages/Sections";
+import Tools from "./pages/Tools";
 import MyOrders from "./pages/MyOrders";
 import Tickets from "./pages/Tickets";
 import Bases from "./pages/Bases";
@@ -82,6 +83,7 @@ const App = () => (
 <Route path="/cards" element={<ProtectedRoute><Cards /></ProtectedRoute>} />
                 <Route path="/bases" element={<ProtectedRoute><Bases /></ProtectedRoute>} />
                 <Route path="/proxy" element={<ProtectedRoute><Proxy /></ProtectedRoute>} />
+                <Route path="/tools" element={<ProtectedRoute><Tools /></ProtectedRoute>} />
                 <Route path="/rdp" element={<ProtectedRoute><RDP /></ProtectedRoute>} />
                 <Route path="/orders" element={<ProtectedRoute><MyOrders /></ProtectedRoute>} />
                 <Route path="/tickets" element={<ProtectedRoute><Tickets /></ProtectedRoute>} />
