@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { supabase } from "@/integrations/supabase/client";
 import { useAdmin } from "@/hooks/use-admin";
 import { toast } from "sonner";
+import { GIFT_CODE_PENDING } from "@/lib/delivery";
 
 const client = supabase as any;
 
@@ -81,7 +82,7 @@ const AdminOrders = () => {
         name: String(it?.name ?? "Item"),
         meta: String(it?.meta ?? ""),
         price: Number(it?.price ?? 0),
-        delivery: it?.delivery ? String(it.delivery) : "",
+        delivery: it?.gift_code ? String(it.gift_code) : "",
         itemId: String(it?.id ?? ""),
       }));
     }).filter((r) =>
@@ -129,12 +130,13 @@ const AdminOrders = () => {
   };
 
   const saveDelivery = async (orderId: string, index: number) => {
+    if (!editValue.trim()) return toast.error("Paste the supplier gift code first");
     setBusy(true);
     const { error } = await client.rpc("admin_set_order_delivery", {
       _payment_id: orderId, _item_index: index, _delivery: editValue,
     });
     if (error) toast.error("Could not save", { description: error.message });
-    else { toast.success("Delivery updated"); setEditKey(null); await load(); }
+    else { toast.success("Gift code delivered"); setEditKey(null); await load(); }
     setBusy(false);
   };
 
@@ -183,7 +185,7 @@ const AdminOrders = () => {
           <div>
             <div className="font-mono text-[11px] uppercase tracking-[0.3em] text-primary">Admin Console</div>
             <h1 className="mt-2 font-display text-4xl font-black tracking-tight md:text-5xl">Client Purchases</h1>
-            <p className="mt-2 text-muted-foreground">Every item every user has bought, with delivery details.</p>
+            <p className="mt-2 text-muted-foreground">Add each supplier gift code to the customer’s purchased item.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={load} disabled={loading || busy}>
@@ -285,9 +287,15 @@ const AdminOrders = () => {
                       <TableCell>
                         {editKey === r.key ? (
                           <div className="space-y-2">
-                            <Textarea value={editValue} onChange={(e) => setEditValue(e.target.value)} className="min-h-[90px] font-mono text-[11px]" />
+                            <Textarea
+                              value={editValue}
+                              onChange={(e) => setEditValue(e.target.value)}
+                              placeholder="Paste the supplier gift code"
+                              aria-label={`Gift code for ${r.name}`}
+                              className="min-h-[90px] font-mono text-[11px]"
+                            />
                             <div className="flex gap-2">
-                              <Button size="sm" disabled={busy} onClick={() => saveDelivery(r.orderId, r.index)}>Save</Button>
+                              <Button size="sm" disabled={busy || !editValue.trim()} onClick={() => saveDelivery(r.orderId, r.index)}>Deliver gift code</Button>
                               <Button size="sm" variant="ghost" onClick={() => setEditKey(null)}>Cancel</Button>
                             </div>
                           </div>
@@ -297,10 +305,10 @@ const AdminOrders = () => {
                               <code className="block max-w-[400px] whitespace-pre-wrap break-words rounded border border-border bg-secondary/40 px-2 py-1 font-mono text-[11px]">
                                 {r.delivery}
                               </code>
-                            ) : <span className="text-xs text-muted-foreground">—</span>}
+                            ) : <span className="block max-w-[300px] text-xs text-muted-foreground">{GIFT_CODE_PENDING}</span>}
                             <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]"
                               onClick={() => { setEditKey(r.key); setEditValue(r.delivery); }}>
-                              Edit delivery
+                              {r.delivery ? "Edit gift code" : "Add gift code"}
                             </Button>
                           </div>
                         )}

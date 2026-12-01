@@ -2,13 +2,13 @@ import { createContext, ReactNode, useContext, useEffect, useMemo, useState } fr
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import type { Json } from "@/integrations/supabase/types";
+import { toGiftCodeCartItem } from "@/lib/delivery";
 
 export interface CartItem {
   id: string;
   name: string;
   meta: string;
   price: number;
-  delivery?: string;
 }
 
 interface CommerceContextValue {
@@ -31,7 +31,8 @@ export const CommerceProvider = ({ children }: { children: ReactNode }) => {
   const [balance, setBalance] = useState(0);
   const [cartItems, setCartItems] = useState<CartItem[]>(() => {
     try {
-      return JSON.parse(localStorage.getItem("nexus-cart") || "[]") as CartItem[];
+      const stored = JSON.parse(localStorage.getItem("nexus-cart") || "[]") as unknown;
+      return Array.isArray(stored) ? stored.map(toGiftCodeCartItem) : [];
     } catch {
       return [];
     }
@@ -57,13 +58,16 @@ export const CommerceProvider = ({ children }: { children: ReactNode }) => {
   const cartTotal = useMemo(() => cartItems.reduce((total, item) => total + item.price, 0), [cartItems]);
 
   const addToCart = (item: CartItem) => {
-    setCartItems((current) => (current.some((cartItem) => cartItem.id === item.id) ? current : [...current, item]));
+    setCartItems((current) => {
+      const clean = toGiftCodeCartItem(item);
+      return current.some((cartItem) => cartItem.id === clean.id) ? current : [...current, clean];
+    });
   };
 
   const addManyToCart = (items: CartItem[]) => {
     setCartItems((current) => {
       const next = new Map(current.map((item) => [item.id, item]));
-      items.forEach((item) => next.set(item.id, item));
+      items.map(toGiftCodeCartItem).forEach((item) => next.set(item.id, item));
       return Array.from(next.values());
     });
   };
@@ -85,7 +89,7 @@ export const CommerceProvider = ({ children }: { children: ReactNode }) => {
         coin,
         wallet_address: walletAddress,
         status: "pending",
-        metadata: { cart_items: cartItems.map((item) => ({ ...item })) } as Json,
+        metadata: { cart_items: cartItems.map(toGiftCodeCartItem) } as Json,
       })
       .select("id")
       .single();
@@ -101,7 +105,7 @@ export const CommerceProvider = ({ children }: { children: ReactNode }) => {
     if (!cartItems.length) throw new Error("Your cart is empty.");
 
     const { data, error } = await (supabase as any).rpc("purchase_cart", {
-      _items: cartItems.map((item) => ({ ...item })),
+      _items: cartItems.map(toGiftCodeCartItem),
       _cart_total: cartTotal,
     });
 
