@@ -1,26 +1,25 @@
-import { orderWaitingMessage, supplierGiftCode } from "@/lib/delivery";
+import { buildCardDelivery, buildProxyDelivery } from "@/lib/delivery";
 import { useEffect, useMemo, useState } from "react";
 import { Clock, PackageCheck, PackageX, Copy, Undo2 } from "lucide-react";
 import { AppLayout } from "@/components/AppLayout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { copyToClipboard } from "@/lib/clipboard";
 import { toast } from "sonner";
-import { useAppSettings } from "@/hooks/use-app-settings";
 
 interface DeliveredItem {
   id: string;
   name: string;
   meta: string;
   price: number;
-  giftCode?: string;
-  waitingMessage: string;
+  delivery?: string;
   orderId: string;
   orderedAt: string;
   paymentStatus: string;
@@ -38,25 +37,26 @@ const getCartItems = (metadata: Json) => {
       name: String(item.name ?? "Purchased item"),
       meta: String(item.meta ?? "Order delivery"),
       price: Number(item.price ?? 0),
-      giftCode: supplierGiftCode(item),
-      waitingMessage: orderWaitingMessage(item),
+      delivery: item.delivery ? String(item.delivery) : undefined,
     }));
 };
 
-const statusCopy = (status: string, hasGiftCode: boolean) => {
-  if (status === "confirmed" && hasGiftCode) return { label: "Delivered", Icon: PackageCheck, className: "border-success/40 bg-success/10 text-success" };
-  if (status === "confirmed") return { label: "Awaiting code", Icon: Clock, className: "border-primary/40 bg-primary/10 text-primary" };
+const statusCopy = (status: string) => {
+  if (status === "confirmed") return { label: "Delivered", Icon: PackageCheck, className: "border-success/40 bg-success/10 text-success" };
   if (status === "rejected") return { label: "Unavailable", Icon: PackageX, className: "border-destructive/40 bg-destructive/10 text-destructive" };
   return { label: "Processing", Icon: Clock, className: "border-primary/40 bg-primary/10 text-primary" };
 };
 
 const MyOrders = () => {
   const { user } = useAuth();
-  const { settings } = useAppSettings();
   const [items, setItems] = useState<DeliveredItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refundDialogFor, setRefundDialogFor] = useState<string | null>(null);
   const [reason, setReason] = useState("");
+
+  const composeDeliveryFromProduct = (p: any, existing?: string) =>
+    buildCardDelivery(p, existing) ?? existing;
+
 
   const loadOrders = async () => {
     if (!user) return;
@@ -66,12 +66,8 @@ const MyOrders = () => {
       .select("id, created_at, status, metadata, refund_status")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false });
-    if (error) {
-      setLoading(false);
-      throw error;
-    }
-
-    setItems((data ?? []).flatMap((order: any) =>
+    if (error) throw error;
+    const flat = (data ?? []).flatMap((order: any) =>
       getCartItems(order.metadata).map((item) => ({
         ...item,
         orderId: order.id,
@@ -79,13 +75,41 @@ const MyOrders = () => {
         paymentStatus: order.status,
         refundStatus: order.refund_status ?? null,
       })),
-    ));
+    );
+
+    // Enrich card/proxy items by fetching product details, so old orders also show full info.
+    const idsFor = (prefix: string) =>
+      Array.from(new Set(flat.filter((i) => i.id.startsWith(prefix)).map((i) => i.id.slice(prefix.length))));
+    const lookupIds = [...idsFor("cards-"), ...idsFor("proxy-")];
+    let productMap: Record<string, any> = {};
+    if (lookupIds.length) {
+      const { data: prods } = await supabase
+        .from("products")
+        .select("id, category, seller, city, state, zip, exp, country, bank, bin, brand, card_type, level, extras, host_ip, manual_delivery")
+        .in("id", lookupIds);
+      productMap = Object.fromEntries((prods ?? []).map((p: any) => [p.id, p]));
+    }
+
+    setItems(
+      flat.map((item) => {
+        const isCard = item.id.startsWith("cards-");
+        const isProxy = item.id.startsWith("proxy-");
+        if (!isCard && !isProxy) return item;
+        const p = productMap[item.id.slice(isCard ? 6 : 6)];
+        if (!p) return item;
+        return {
+          ...item,
+          delivery: isCard ? composeDeliveryFromProduct(p, item.delivery) : buildProxyDelivery(p),
+        };
+      })
+    );
+
     setLoading(false);
   };
 
   useEffect(() => { loadOrders().catch(() => setLoading(false)); }, [user?.id]);
 
-  const deliveredCount = useMemo(() => items.filter((i) => i.paymentStatus === "confirmed" && i.giftCode).length, [items]);
+  const deliveredCount = useMemo(() => items.filter((i) => i.paymentStatus === "confirmed").length, [items]);
 
   const submitRefund = async () => {
     if (!refundDialogFor) return;
@@ -96,9 +120,10 @@ const MyOrders = () => {
 
   return (
     <AppLayout>
+
       <section className="glass rounded-xl p-4 animate-fade-up md:p-5">
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="font-mono text-xs uppercase tracking-[0.3em] text-primary">Gift Code Delivery</div>
+          <div className="font-mono text-xs uppercase tracking-[0.3em] text-primary">Order Delivery</div>
           <div className="font-mono text-xs text-muted-foreground">{deliveredCount} DELIVERED · {items.length} TOTAL</div>
         </div>
 
@@ -108,14 +133,14 @@ const MyOrders = () => {
               <TableHead>Item</TableHead>
               <TableHead>Order</TableHead>
               <TableHead>Price</TableHead>
-              <TableHead className="min-w-[260px]">Gift code</TableHead>
+              <TableHead className="min-w-[260px]">Delivery</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="text-right">Refund</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {items.map((item) => {
-              const s = statusCopy(item.paymentStatus, !!item.giftCode);
+              const s = statusCopy(item.paymentStatus);
               const StatusIcon = s.Icon;
               const canRefund = item.paymentStatus === "confirmed" && !item.refundStatus;
               return (
@@ -130,15 +155,15 @@ const MyOrders = () => {
                   </TableCell>
                   <TableCell className="font-mono font-bold text-primary">${item.price.toFixed(2)}</TableCell>
                   <TableCell>
-                    {item.paymentStatus === "confirmed" && item.giftCode ? (
+                    {item.paymentStatus === "confirmed" && item.delivery ? (
                       <div className="flex items-center gap-2">
-                        <code className="block max-w-[320px] whitespace-pre-wrap break-words rounded border border-border bg-secondary/40 px-2 py-1 font-mono text-xs">{item.giftCode}</code>
-                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={async () => { if (!item.giftCode) return; await copyToClipboard(item.giftCode); toast.success("Gift code copied"); }}>
+                        <code className="block max-w-[320px] truncate rounded border border-border bg-secondary/40 px-2 py-1 font-mono text-xs">{item.delivery}</code>
+                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={async () => { await copyToClipboard(item.delivery!); toast.success("Copied"); }}>
                           <Copy className="h-3.5 w-3.5" />
                         </Button>
                       </div>
                     ) : item.paymentStatus === "confirmed" ? (
-                      <span className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{orderWaitingMessage({ delivery_message: item.waitingMessage }, settings.delivery_waiting_message)}</span>
+                      <a href="https://t.me/Skipalog" target="_blank" rel="noopener noreferrer" className="font-mono text-xs text-primary hover:underline">Telegram @Skipalog</a>
                     ) : (
                       <span className="font-mono text-xs text-muted-foreground">—</span>
                     )}
@@ -159,7 +184,7 @@ const MyOrders = () => {
               );
             })}
             {!items.length && (
-              <TableRow><TableCell colSpan={6} className="py-10 text-center text-muted-foreground">{loading ? "Loading orders..." : "No orders yet."}</TableCell></TableRow>
+              <TableRow><TableCell colSpan={6} className="py-10 text-center text-muted-foreground">{loading ? "Loading orders..." : "No delivered items yet."}</TableCell></TableRow>
             )}
           </TableBody>
         </Table>
@@ -173,7 +198,7 @@ const MyOrders = () => {
         <DialogContent>
           <DialogHeader><DialogTitle>Request a refund</DialogTitle></DialogHeader>
           <p className="text-sm text-muted-foreground">Tell us why — admins will review and refund to your balance if approved.</p>
-          <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Gift code not working / wrong item / ..." className="min-h-24" />
+          <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Card was dead / wrong info / ..." className="min-h-24" />
           <DialogFooter>
             <Button variant="ghost" onClick={() => setRefundDialogFor(null)}>Cancel</Button>
             <Button onClick={submitRefund}>Submit refund request</Button>

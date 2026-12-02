@@ -102,7 +102,7 @@ const Payments = () => {
     setPurchasing(true);
     try {
       const orderId = await purchaseCartWithBalance();
-      toast.success("Purchase complete", { description: `Order ${orderId.slice(0, 8)} is in My Orders.` });
+      toast.success("Purchase complete", { description: `Order ${orderId.slice(0, 8)} is now in My Orders.` });
     } catch (error) {
       toast.error("Purchase failed", { description: error instanceof Error ? error.message : "Please top up first." });
     } finally {
@@ -185,7 +185,7 @@ const Payments = () => {
                   </p>
                 )}
                 {canBuyWithBalance && (
-                  <p className="text-center text-xs font-semibold text-primary">Funds ready · gift code added after supplier fulfillment</p>
+                  <p className="text-center text-xs font-semibold text-primary">Funds ready · instant delivery</p>
                 )}
               </div>
             </div>

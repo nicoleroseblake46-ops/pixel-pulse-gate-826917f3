@@ -1,3 +1,4 @@
+import { buildCardDelivery, buildProxyDelivery } from "@/lib/delivery";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Tag, CreditCard, Zap, Network, Search, ShoppingCart, MonitorSmartphone, ScrollText, ChevronLeft, ChevronRight } from "lucide-react";
@@ -63,12 +64,14 @@ export const Socks = () => {
   const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
 
   const cartIdFor = (id: string) => `socks-${id}`;
+  const composeDelivery = (s: Product) => buildProxyDelivery(s);
 
   const buildItem = (s: Product) => ({
     id: cartIdFor(s.id),
     name: s.name,
     meta: `${(s as any).city ?? ""}${(s as any).city && s.country ? " · " : ""}${s.country ?? ""}`.trim() || s.meta,
     price: Number(s.price),
+    delivery: composeDelivery(s),
   });
 
   const addSock = (s: Product) => { addToCart(buildItem(s)); toast.success("Added to cart"); };
@@ -252,6 +255,7 @@ export const Cards = () => {
   const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
 
   const cartIdFor = (id: string) => `cards-${id}`;
+  const composeDelivery = (c: Product) => buildCardDelivery(c);
 
   // Surnames stay hidden until the card is purchased.
   const maskLastName = (name?: string | null) => {
@@ -268,6 +272,7 @@ export const Cards = () => {
     name: `${c.brand ?? c.scheme ?? "CARD"} ${c.bin ?? ""}`.trim(),
     meta: `${c.country ?? ""} · ${c.bank ?? ""}`,
     price: Number(c.price),
+    delivery: composeDelivery(c),
   });
 
   const addCard = (c: Product) => {
@@ -485,7 +490,8 @@ export const RDP = () => {
   const runSearch = () => { setFilters(draft); setAppliedPrice(priceRange); setPage(1); };
 
   const add = (p: Product) => {
-    addToCart({ id: `rdp-${p.id}`, name: p.name, meta: `${p.brand ?? ""} · ${p.country ?? ""}`, price: Number(p.price) });
+    const ip = (p as any).host_ip as string | null;
+    addToCart({ id: `rdp-${p.id}`, name: p.name, meta: `${p.brand ?? ""} · ${p.country ?? ""}`, price: Number(p.price), delivery: ip ? `RDP ${ip} · ${p.brand ?? ""} · ${p.level ?? ""} RAM · ${p.card_type ?? ""}` : undefined });
     toast.success("Added to cart");
   };
 

@@ -18,7 +18,6 @@ import { COUNTRIES, findCountry } from "@/lib/countries";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CountryFlag } from "@/components/CountryFlag";
 import { syncTelegram, productToUpsert } from "@/lib/site-sync";
-import { GIFT_CODE_PENDING, inventoryGiftCode } from "@/lib/delivery";
 
 const categories: { value: ProductCategory; label: string; Icon: typeof TagIcon }[] = [
   { value: "cards", label: "Cards", Icon: CreditCard },
@@ -62,11 +61,6 @@ const AdminProducts = () => {
   const { settings, setSetting } = useAppSettings();
   const currentMinDeposit = Number(settings.min_deposit ?? 20);
   const [minDepositInput, setMinDepositInput] = useState<string>(String(currentMinDeposit));
-  const [waitingMessageInput, setWaitingMessageInput] = useState(GIFT_CODE_PENDING);
-  const [savingMessage, setSavingMessage] = useState(false);
-  useEffect(() => {
-    setWaitingMessageInput(typeof settings.delivery_waiting_message === "string" ? settings.delivery_waiting_message : GIFT_CODE_PENDING);
-  }, [settings.delivery_waiting_message]);
   useEffect(() => { setMinDepositInput(String(Number(settings.min_deposit ?? 20))); }, [settings.min_deposit]);
   const [active, setActive] = useState<ProductCategory>("cards");
   const [items, setItems] = useState<Product[]>([]);
@@ -120,10 +114,6 @@ const AdminProducts = () => {
       toast.error("Enter a valid price");
       return;
     }
-    if (form.manual_delivery.trim() && !inventoryGiftCode(form.manual_delivery)) {
-      toast.error("Enter a supplier gift code only, not payment-card details");
-      return;
-    }
     setSaving(true);
     const payload = {
       category: active,
@@ -149,7 +139,7 @@ const AdminProducts = () => {
       extras: form.extras.trim() || null,
       image_url: form.image_url.trim() || null,
       vendor_id: form.vendor_id || null,
-      full_card: isCards ? form.full_card.trim() || null : null,
+      full_card: null,
       host_ip: active === "rdp" ? form.host_ip.trim() || null : null,
       manual_delivery: form.manual_delivery.trim() || null,
     } as any;
@@ -313,22 +303,6 @@ const AdminProducts = () => {
 
               <PaymentMethodsEditor />
 
-              <div className="space-y-2 border-t border-border pt-4">
-                <label htmlFor="shared-delivery-message" className="font-display text-base font-bold">Default delivery message</label>
-                <Textarea id="shared-delivery-message" value={waitingMessageInput} onChange={(e) => setWaitingMessageInput(e.target.value)} maxLength={2000} />
-                <Button disabled={savingMessage || !waitingMessageInput.trim()} onClick={async () => {
-                  setSavingMessage(true);
-                  try {
-                    await setSetting("delivery_waiting_message", waitingMessageInput.trim());
-                    toast.success("Default message updated for all deliveries awaiting a code");
-                  } catch {
-                    toast.error("Could not save the delivery message");
-                  } finally {
-                    setSavingMessage(false);
-                  }
-                }}>Save delivery message</Button>
-              </div>
-
               <DashboardEditor />
             </div>
           )}
@@ -417,7 +391,6 @@ const AdminProducts = () => {
 
                   {isCards && (
                     <>
-                      <BulkCardsPaste onImported={load} defaultVendorId={form.vendor_id} />
                       <div className="grid gap-3 rounded-lg border border-border/60 bg-secondary/30 p-3 md:grid-cols-3">
                         <Input placeholder="Base (e.g. Galaxy:25-04)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
                         <Input placeholder="Seller / Full name" value={form.seller} onChange={(e) => setForm({ ...form, seller: e.target.value })} />
@@ -462,7 +435,6 @@ const AdminProducts = () => {
                         </div>
                         <Input placeholder="State / region" value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} />
                         <Input placeholder="City" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
-                        <Input placeholder="Full Card (PAN|MM/YY|CVV) — delivered after purchase" value={form.full_card} onChange={(e) => setForm({ ...form, full_card: e.target.value })} className="md:col-span-3 font-mono" />
                       </div>
                     </>
                   )}
@@ -523,11 +495,9 @@ const AdminProducts = () => {
 
 
                   <div className="rounded-lg border border-primary/30 bg-secondary/20 p-3">
-                    <div className="mb-2 font-mono text-[11px] uppercase tracking-widest text-primary">Supplier gift code (delivered on purchase)</div>
+                    <div className="mb-2 font-mono text-[11px] uppercase tracking-widest text-primary">Manual delivery (overrides auto)</div>
                     <Textarea
-                      placeholder="Enter the supplier gift code. Leave empty to show your default delivery message."
-                      aria-label="Inventory supplier gift code"
-                      maxLength={4000}
+                      placeholder="Type exactly what the buyer should receive. Leave empty to use the automatic delivery."
                       value={form.manual_delivery}
                       onChange={(e) => setForm({ ...form, manual_delivery: e.target.value })}
                       className="font-mono"
@@ -1103,203 +1073,3 @@ const mockCardDetails = (bin: string, cc: string | null, rowIdx: number) => {
     full_card: `${pan}|${month}/${year}|${cvv}`,
   };
 };
-
-
-
-
-const BulkCardsPaste = ({ onImported, defaultVendorId }: { onImported: () => Promise<void> | void; defaultVendorId?: string }) => {
-  const [raw, setRaw] = useState("");
-  const [base, setBase] = useState("");
-  const [price, setPrice] = useState("20");
-  const [busy, setBusy] = useState(false);
-
-  // ---- token classification: never let a bank land in "level", a country in "bank", etc.
-  const BRAND_WORDS = ["VISA", "MASTERCARD", "MASTER CARD", "AMEX", "AMERICAN EXPRESS", "DISCOVER", "JCB", "UNIONPAY", "CHINA UNIONPAY", "MAESTRO", "DINERS", "DINERS CLUB", "ELO", "MIR", "RUPAY", "HIPERCARD"];
-  const TYPE_WORDS = ["DEBIT", "CREDIT", "CHARGE CARD", "CHARGE", "PREPAID"];
-  const LEVEL_WORDS = ["CLASSIC", "GOLD", "PLATINUM", "TITANIUM", "SIGNATURE", "INFINITE", "WORLD ELITE", "WORLD", "BUSINESS", "CORPORATE", "STANDARD", "TRADITIONAL", "ELECTRON", "PREMIUM", "PREMIER", "BLACK", "REWARDS", "PURCHASING", "FLEET", "PLUS", "ELITE", "GREEN", "SILVER"];
-
-  const classify = (tokens: string[]) => {
-    const out = { brand: "", card_type: "", level: "", bank: "", country: "" };
-    const leftovers: string[] = [];
-    for (const rawTok of tokens) {
-      const tok = rawTok.trim();
-      if (!tok) continue;
-      const U = tok.toUpperCase();
-      if (!out.brand && BRAND_WORDS.some((w) => U === w || U.startsWith(`${w} `))) {
-        out.brand = BRAND_WORDS.find((w) => U === w || U.startsWith(`${w} `))!;
-        const rest = U.replace(out.brand, "").trim();
-        if (rest) leftovers.push(rest);
-        continue;
-      }
-      const typeHit = TYPE_WORDS.find((w) => new RegExp(`\\b${w}\\b`).test(U));
-      const levelHits = LEVEL_WORDS.filter((w) => new RegExp(`\\b${w}\\b`).test(U));
-      const isCountry = !!resolveCountry(tok);
-      // A short token that is only type/level words is metadata; anything longer is a bank name.
-      const wordCount = U.split(/\s+/).length;
-      if (typeHit && wordCount <= 3 && !out.card_type) {
-        out.card_type = typeHit;
-        const lv = levelHits.filter((w) => w !== typeHit);
-        if (lv.length && !out.level) out.level = lv.join(" ");
-        continue;
-      }
-      if (levelHits.length && wordCount <= 3 && !out.level && !isCountry) {
-        out.level = levelHits.join(" ");
-        continue;
-      }
-      if (isCountry && !out.country) { out.country = tok; continue; }
-      leftovers.push(tok);
-    }
-    // remaining longest token is the bank
-    if (leftovers.length) {
-      const bankTok = leftovers.slice().sort((a, b) => b.length - a.length)[0];
-      out.bank = bankTok;
-    }
-    return out;
-  };
-
-  const parse = (text: string) => {
-    const rawLines = text.split(/\r?\n/).map((l) => l.trim());
-    const lines = rawLines.filter(Boolean);
-    const rows: { bin: string; brand: string; card_type: string; level: string; bank: string; country: string }[] = [];
-    if (!lines.length) return rows;
-
-    // Detect format: if at least one line has an inline delimiter (tab, |, comma, or 2+ spaces)
-    // AND starts with a BIN, treat it as one-card-per-line. Otherwise treat as field-per-line.
-    const hasInlineDelim = lines.some((l) => /^\d{4,}/.test(l) && /(\t|\s\|\s|,|\s{2,})/.test(l));
-
-    if (hasInlineDelim) {
-      for (const line of lines) {
-        if (/^bin\b/i.test(line) && /brand|type|bank|country/i.test(line)) continue;
-        const parts = line.split(/\t|\s*\|\s*|,\s*|\s{2,}/).map((p) => p.trim()).filter(Boolean);
-        if (!parts.length) continue;
-        const [bin, ...rest] = parts;
-        if (!/^\d{4,}/.test(bin)) continue;
-        rows.push({ bin: bin.replace(/\D/g, "").slice(0, 6), ...classify(rest) });
-      }
-      return rows;
-    }
-
-    // Field-per-line mode: walk through tokens, whenever we hit a BIN start a record.
-    let i = 0;
-    while (i < lines.length) {
-      const l = lines[i];
-      if (/^bin$/i.test(l)) { i++; continue; }
-      if (!/^\d{4,}$/.test(l.replace(/\s+/g, ""))) { i++; continue; }
-      const bin = l.replace(/\D/g, "").slice(0, 6);
-      const fields: string[] = [];
-      let j = i + 1;
-      while (j < lines.length && fields.length < 5 && !/^\d{4,}$/.test(lines[j].replace(/\s+/g, ""))) {
-        fields.push(lines[j]);
-        j++;
-      }
-      rows.push({ bin, ...classify(fields) });
-      i = j;
-    }
-    return rows;
-  };
-
-  const preview = useMemo(() => parse(raw), [raw]);
-
-
-  const importNow = async () => {
-    if (!preview.length) { toast.error("Nothing to import"); return; }
-    const priceN = Number(price);
-    if (!Number.isFinite(priceN) || priceN < 0) { toast.error("Enter a valid default price"); return; }
-    setBusy(true);
-
-    // Online BIN lookup fills anything the paste didn't state (country, brand, type, level, bank).
-    const uniqueBins = Array.from(new Set(preview.map((r) => r.bin)));
-    const lookups = new Map<string, BinInfo>();
-    for (const b of uniqueBins.slice(0, 120)) {
-      const info = await binLookup(b);
-      if (info) lookups.set(b, info);
-    }
-
-    const payload = preview.map((r, idx) => {
-      const info = lookups.get(r.bin);
-      const brand = (r.brand || info?.brand || brandFromBin(r.bin) || "VISA").toUpperCase();
-      const card_type = (r.card_type || info?.card_type || "CREDIT").toUpperCase();
-      const level = (r.level || info?.level || "CLASSIC").toUpperCase();
-      const bank = (r.bank || info?.bank || "UNKNOWN BANK").toUpperCase();
-      const c = countryFromContext(r.country || info?.country_code || "", bank, r.bin);
-      const mock = mockCardDetails(r.bin, c?.code ?? null, idx);
-
-      return {
-        category: "cards" as const,
-        name: base.trim(),
-        meta: "",
-        price: priceN,
-        bin: r.bin,
-        brand,
-        scheme: brand,
-        card_type,
-        level,
-        bank,
-        country: c?.name ?? (r.country ? r.country.trim() : ""),
-        country_code: c?.code ?? "",
-        vendor_id: defaultVendorId || null,
-        seller: mock.name,
-        city: mock.city,
-        state: mock.state,
-        zip: mock.zip,
-        exp: mock.exp,
-        valid: "85%",
-        full_card: mock.full_card,
-        extras: `EMAIL: ${mock.email} | PHONE: ${mock.phone}`,
-      } as any;
-    });
-
-    // Auto base name in the form 0908-US-CA-GB-84%valid when none was typed
-    if (!base.trim()) {
-      const d = new Date();
-      const stamp = `${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
-      const codes = Array.from(new Set(payload.map((p: any) => p.country_code).filter(Boolean))).slice(0, 5);
-      const validPct = 78 + Math.floor(Math.random() * 18);
-      const autoName = [stamp, ...codes, `${validPct}%valid`].join("-");
-      payload.forEach((p: any) => { p.name = autoName; });
-    }
-
-    const { data: inserted, error } = await supabase.from("products").insert(payload).select("id,category,name,meta,price,bin,is_active");
-
-    setBusy(false);
-    if (error) { toast.error("Bulk import failed", { description: error.message }); return; }
-    toast.success(`Imported ${payload.length} cards — brand, country & flag auto-detected`);
-    if (inserted?.length) syncTelegram(inserted.map((p: any) => productToUpsert(p)));
-    setRaw("");
-    await onImported();
-  };
-
-
-  return (
-    <div className="rounded-lg border border-primary/30 bg-primary/5 p-3">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <div>
-          <div className="font-display text-sm font-bold">Bulk paste cards</div>
-          <div className="text-[11px] text-muted-foreground">
-            Paste anything from just <code>BIN</code> to <code>BIN BRAND TYPE LEVEL BANK COUNTRY</code>. Missing fields (brand, country, flag, city, state, zip, name, exp, full PAN) are auto-detected & filled.
-          </div>
-
-        </div>
-        <span className="rounded-full bg-primary/20 px-2 py-0.5 font-mono text-[10px] text-primary">{preview.length} parsed</span>
-      </div>
-      <div className="grid gap-2 md:grid-cols-[1fr_140px]">
-        <Input placeholder="Base name (leave empty for auto e.g. 0908-US-CA-GB-84%valid)" value={base} onChange={(e) => setBase(e.target.value)} />
-        <Input placeholder="Price USD" type="number" min={0} step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} />
-      </div>
-      <Textarea
-        value={raw}
-        onChange={(e) => setRaw(e.target.value)}
-        placeholder={"440393\tVISA\tDEBIT\tPREPAID CLASSIC\tSUTTON BANK\tUNITED STATES"}
-        className="mt-2 min-h-32 font-mono text-xs"
-      />
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <Button type="button" onClick={importNow} disabled={busy || !preview.length}>
-          <Plus className="h-4 w-4" /> {busy ? "Importing..." : `Import ${preview.length} cards`}
-        </Button>
-        <Button type="button" variant="ghost" size="sm" onClick={() => setRaw("")} disabled={!raw}>Clear</Button>
-      </div>
-    </div>
-  );
-};
-
-

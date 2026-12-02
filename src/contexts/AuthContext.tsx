@@ -37,8 +37,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     };
 
     // Set listener FIRST
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
-      enforceBan(s);
+    // Never await Supabase calls inside this callback (it can deadlock the auth
+    // client and cause a refresh/sign-out loop). Token refreshes just update state.
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+      if (event === "TOKEN_REFRESHED" || event === "USER_UPDATED") {
+        if (!cancelled) { setSession(s); setUser(s?.user ?? null); }
+        return;
+      }
+      setTimeout(() => { enforceBan(s); }, 0);
     });
     // Then fetch existing session
     supabase.auth.getSession().then(({ data: { session } }) => {

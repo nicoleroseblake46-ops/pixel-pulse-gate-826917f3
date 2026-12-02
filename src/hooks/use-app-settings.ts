@@ -7,11 +7,9 @@ let cache: SettingsMap | null = null;
 const listeners = new Set<(s: SettingsMap) => void>();
 
 const load = async () => {
-  const { data, error } = await supabase.from("app_settings").select("key,value");
-  if (error) throw error;
+  const { data } = await supabase.from("app_settings").select("key,value");
   cache = Object.fromEntries((data ?? []).map((row) => [row.key, row.value]));
-  const next = cache;
-  listeners.forEach((fn) => fn(next));
+  listeners.forEach((fn) => fn(cache!));
 };
 
 export const useAppSettings = () => {
@@ -19,11 +17,11 @@ export const useAppSettings = () => {
 
   useEffect(() => {
     listeners.add(setSettings);
-    if (!cache) load().catch(() => undefined);
+    if (!cache) load();
 
     const channel = supabase
       .channel(`app_settings_changes_${Math.random().toString(36).slice(2)}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "app_settings" }, () => { load().catch(() => undefined); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "app_settings" }, () => load())
       .subscribe();
 
     return () => {
@@ -36,8 +34,7 @@ export const useAppSettings = () => {
     settings,
     salesHidden: settings.sales_hidden === true,
     setSetting: async (key: string, value: unknown) => {
-      const { error } = await supabase.from("app_settings").upsert({ key, value: value as never });
-      if (error) throw error;
+      await supabase.from("app_settings").upsert({ key, value: value as never });
       await load();
     },
   };

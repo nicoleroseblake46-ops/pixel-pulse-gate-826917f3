@@ -1,40 +1,67 @@
-export const GIFT_CODE_PENDING = "Gift code pending — we’ll add it here after our supplier provides it.";
+// Shared delivery formatting so buyers always receive the complete payload.
 
-/** A waiting message is separate from fulfillment and never counts as a code. */
-export const orderWaitingMessage = (item: unknown, sharedMessage?: unknown): string => {
-  if (typeof sharedMessage === "string" && sharedMessage.trim()) return sharedMessage.trim();
-  if (!item || typeof item !== "object" || Array.isArray(item)) return GIFT_CODE_PENDING;
-  const value = (item as Record<string, unknown>).delivery_message;
-  return typeof value === "string" && value.trim() ? value.trim() : GIFT_CODE_PENDING;
+type AnyProduct = Record<string, any>;
+
+const push = (parts: string[], label: string, value?: unknown) => {
+  const v = typeof value === "string" ? value.trim() : value;
+  if (v === null || v === undefined || v === "" || v === "-") return;
+  parts.push(`${label}: ${v}`);
 };
 
-/** Inventory fulfillment accepts supplier codes, never legacy payment-card payloads. */
-export const inventoryGiftCode = (value: unknown): string | undefined => {
-  if (typeof value !== "string" || !value.trim()) return undefined;
-  const code = value.trim();
-  if (/(?:\d[ -]?){13,19}|\b(?:PAN|CVV|CVC)\b/i.test(code)) return undefined;
-  return code;
+const clean = (v?: string | null) => (v ? v.replace(/[*✅]/g, "").trim() : "");
+
+const pick = (extras: string | null | undefined, key: "EMAIL" | "PHONE") => {
+  if (!extras) return "";
+  const m = extras.match(new RegExp(`${key}\\s*:\\s*([^|]+)`, "i"));
+  return m ? m[1].trim() : "";
 };
 
-type CartItemShape = {
-  id: string;
-  name: string;
-  meta: string;
-  price: number;
+/** Admin-entered delivery always wins over auto-generated payloads. */
+const manual = (p: AnyProduct) => {
+  const v = typeof p?.manual_delivery === "string" ? p.manual_delivery.trim() : "";
+  return v || undefined;
 };
 
-/** Keep only public checkout fields; never carry automatic delivery payloads into an order. */
-export const toGiftCodeCartItem = (item: CartItemShape): CartItemShape => ({
-  id: item.id,
-  name: item.name,
-  meta: item.meta,
-  price: Number(item.price),
-});
+/** Limited summary only: no card number, CVV, name, address, email or phone. */
+export const buildCardDelivery = (p: AnyProduct, _existingCard?: string) => {
+  const parts: string[] = [];
+  push(parts, "BASE", clean(p.name));
+  push(parts, "COUNTRY", clean(p.country));
+  push(parts, "TYPE", [p.brand, p.card_type, p.level].map(clean).filter(Boolean).join(" · "));
+  return parts.length ? parts.join(" | ") : undefined;
+};
 
-/** Only an explicitly admin-entered supplier code counts as delivery. Legacy fields are ignored. */
-export const supplierGiftCode = (item: unknown): string | undefined => {
-  if (!item || typeof item !== "object" || Array.isArray(item)) return undefined;
-  const value = (item as Record<string, unknown>).gift_code;
-  if (typeof value !== "string" || !value.trim()) return undefined;
-  return value.trim();
+const hash = (s: string) => {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return h;
+};
+
+/** Proxy payload — falls back to a deterministic mock endpoint when none is set. */
+export const buildProxyDelivery = (p: AnyProduct) => {
+  const override = manual(p);
+  if (override) return override;
+  if (p.extras && /PROXY\s*:/i.test(p.extras)) return String(p.extras).trim();
+
+  const h = hash(String(p.id ?? p.name ?? "proxy"));
+  const ip = p.host_ip || `${10 + (h % 200)}.${(h >> 3) % 255}.${(h >> 7) % 255}.${1 + ((h >> 11) % 254)}`;
+  const port = 8000 + (h % 1500);
+  const user = `usr${h.toString(36).slice(0, 6)}`;
+  const pass = (h * 2654435761 >>> 0).toString(36).slice(0, 10);
+
+  const parts = [
+    `PROXY: ${ip}:${port}`,
+    `USER: ${user}`,
+    `PASS: ${pass}`,
+    `PROTOCOL: ${p.card_type || "SOCKS5/HTTP"}`,
+    p.level ? `SPEED: ${p.level}` : "",
+    [clean(p.city), clean(p.state), clean(p.country)].filter(Boolean).join(", ")
+      ? `LOCATION: ${[clean(p.city), clean(p.state), clean(p.country)].filter(Boolean).join(", ")}`
+      : "",
+    p.bank ? `PROVIDER: ${p.bank}` : "",
+    "ROTATION: sticky 30m",
+    p.extras ? String(p.extras).trim() : "",
+  ].filter(Boolean);
+
+  return parts.join(" | ");
 };

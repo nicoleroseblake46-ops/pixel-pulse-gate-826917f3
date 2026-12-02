@@ -11,8 +11,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { supabase } from "@/integrations/supabase/client";
 import { useAdmin } from "@/hooks/use-admin";
 import { toast } from "sonner";
-import { orderWaitingMessage } from "@/lib/delivery";
-import { useAppSettings } from "@/hooks/use-app-settings";
 
 const client = supabase as any;
 
@@ -35,10 +33,8 @@ const getCartItems = (metadata: any): any[] => {
 };
 
 const AdminOrders = () => {
-  const { settings } = useAppSettings();
   const [editKey, setEditKey] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
-  const [editMode, setEditMode] = useState<"code" | "message">("code");
   const [busy, setBusy] = useState(false);
   const [topUp, setTopUp] = useState<{ id: string; username: string } | null>(null);
   const [topUpAmount, setTopUpAmount] = useState("");
@@ -85,8 +81,7 @@ const AdminOrders = () => {
         name: String(it?.name ?? "Item"),
         meta: String(it?.meta ?? ""),
         price: Number(it?.price ?? 0),
-        delivery: it?.gift_code ? String(it.gift_code) : "",
-        waitingMessage: orderWaitingMessage(it, settings.delivery_waiting_message),
+        delivery: it?.delivery ? String(it.delivery) : "",
         itemId: String(it?.id ?? ""),
       }));
     }).filter((r) =>
@@ -96,7 +91,7 @@ const AdminOrders = () => {
       r.itemId.toLowerCase().includes(query) ||
       r.orderId.toLowerCase().includes(query)
     );
-  }, [orders, profiles, q, settings.delivery_waiting_message]);
+  }, [orders, profiles, q]);
 
   const totalRevenue = useMemo(
     () => orders.reduce((s, o) => s + Number(o.cart_total || 0), 0),
@@ -134,24 +129,12 @@ const AdminOrders = () => {
   };
 
   const saveDelivery = async (orderId: string, index: number) => {
-    if (!editValue.trim()) return toast.error("Paste the supplier gift code first");
     setBusy(true);
     const { error } = await client.rpc("admin_set_order_delivery", {
       _payment_id: orderId, _item_index: index, _delivery: editValue,
     });
     if (error) toast.error("Could not save", { description: error.message });
-    else { toast.success("Gift code delivered"); setEditKey(null); await load(); }
-    setBusy(false);
-  };
-
-  const saveMessage = async (orderId: string, index: number) => {
-    if (busy) return;
-    setBusy(true);
-    const { error } = await client.rpc("admin_set_order_message", {
-      _payment_id: orderId, _item_index: index, _message: editValue,
-    });
-    if (error) toast.error("Could not save message", { description: error.message });
-    else { toast.success("Order message updated"); setEditKey(null); await load(); }
+    else { toast.success("Delivery updated"); setEditKey(null); await load(); }
     setBusy(false);
   };
 
@@ -200,7 +183,7 @@ const AdminOrders = () => {
           <div>
             <div className="font-mono text-[11px] uppercase tracking-[0.3em] text-primary">Admin Console</div>
             <h1 className="mt-2 font-display text-4xl font-black tracking-tight md:text-5xl">Client Purchases</h1>
-            <p className="mt-2 text-muted-foreground">Add each supplier gift code to the customer’s purchased item.</p>
+            <p className="mt-2 text-muted-foreground">Every item every user has bought, with delivery details.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={load} disabled={loading || busy}>
@@ -302,17 +285,10 @@ const AdminOrders = () => {
                       <TableCell>
                         {editKey === r.key ? (
                           <div className="space-y-2">
-                            <Textarea
-                              value={editValue}
-                              onChange={(e) => setEditValue(e.target.value)}
-                              placeholder={editMode === "code" ? "Paste the supplier gift code" : "Message shown while waiting for the gift code"}
-                              aria-label={`${editMode === "code" ? "Gift code" : "Order message"} for ${r.name}`}
-                              maxLength={editMode === "message" ? 2000 : 4000}
-                              className="min-h-[90px] font-mono text-[11px]"
-                            />
+                            <Textarea value={editValue} onChange={(e) => setEditValue(e.target.value)} className="min-h-[90px] font-mono text-[11px]" />
                             <div className="flex gap-2">
-                              <Button size="sm" disabled={busy || (editMode === "code" && !editValue.trim())} onClick={() => editMode === "code" ? saveDelivery(r.orderId, r.index) : saveMessage(r.orderId, r.index)}>{editMode === "code" ? "Deliver gift code" : "Save message"}</Button>
-                              <Button size="sm" variant="ghost" disabled={busy} onClick={() => setEditKey(null)}>Cancel</Button>
+                              <Button size="sm" disabled={busy} onClick={() => saveDelivery(r.orderId, r.index)}>Save</Button>
+                              <Button size="sm" variant="ghost" onClick={() => setEditKey(null)}>Cancel</Button>
                             </div>
                           </div>
                         ) : (
@@ -321,16 +297,11 @@ const AdminOrders = () => {
                               <code className="block max-w-[400px] whitespace-pre-wrap break-words rounded border border-border bg-secondary/40 px-2 py-1 font-mono text-[11px]">
                                 {r.delivery}
                               </code>
-                            ) : <span className="block max-w-[300px] whitespace-pre-wrap break-words text-xs text-muted-foreground">{r.waitingMessage}</span>}
+                            ) : <span className="text-xs text-muted-foreground">—</span>}
                             <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]"
-                              disabled={busy}
-                              onClick={() => { setEditMode("code"); setEditKey(r.key); setEditValue(r.delivery); }}>
-                              {r.delivery ? "Edit gift code" : "Add gift code"}
+                              onClick={() => { setEditKey(r.key); setEditValue(r.delivery); }}>
+                              Edit delivery
                             </Button>
-                            {!r.delivery && <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]" disabled={busy}
-                              onClick={() => { setEditMode("message"); setEditKey(r.key); setEditValue(r.waitingMessage); }}>
-                              Edit message
-                            </Button>}
                           </div>
                         )}
                       </TableCell>

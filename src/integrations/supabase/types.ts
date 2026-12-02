@@ -484,10 +484,6 @@ export type Database = {
         Args: { _delivery: string; _item_index: number; _payment_id: string }
         Returns: Json
       }
-      admin_set_order_message: {
-        Args: { _item_index: number; _message: string; _payment_id: string }
-        Returns: Json
-      }
       admin_set_user_ban: {
         Args: { _banned: boolean; _user_id: string }
         Returns: Json
@@ -519,7 +515,6 @@ export type Database = {
         }
         Returns: boolean
       }
-      inventory_code_payload: { Args: { _value: string }; Returns: Json }
       purchase_cart: {
         Args: { _cart_total: number; _items: Json }
         Returns: string

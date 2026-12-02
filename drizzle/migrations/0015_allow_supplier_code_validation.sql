@@ -1,1 +1,0 @@
-GRANT EXECUTE ON FUNCTION public.inventory_code_payload(text) TO authenticated;
