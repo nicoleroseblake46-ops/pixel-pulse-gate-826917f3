@@ -62,7 +62,7 @@ const Tickets = () => {
     event.preventDefault();
     if (!user) return;
     const parsed = ticketSchema.safeParse({ subject, message });
-    if (!parsed.success) return toast.error(parsed.error.errors[0].message);
+    if (!parsed.success) return toast.error(parsed.error.issues[0]?.message ?? "Invalid ticket");
 
     setSaving(true);
     const { data: created, error } = await (supabase as any).from("tickets").insert({ user_id: user.id, subject: parsed.data.subject, message: parsed.data.message, status: "open" }).select("id").single();
