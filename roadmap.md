@@ -1,5 +1,9 @@
 # Roadmap
 
+- [x] Deliver manually entered inventory supplier codes on purchase and deposit approval
+- [x] Add a shared editable waiting message for all undelivered orders
+- [x] Verify inventory delivery and shared-message behavior
+
 - [x] Add admin-editable per-order waiting messages without changing gift-code fulfillment
 - [x] Verify saved waiting messages in admin and customer order views
 

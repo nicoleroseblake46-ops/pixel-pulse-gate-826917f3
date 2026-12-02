@@ -102,7 +102,7 @@ const Payments = () => {
     setPurchasing(true);
     try {
       const orderId = await purchaseCartWithBalance();
-      toast.success("Purchase complete", { description: `Order ${orderId.slice(0, 8)} is in My Orders with its gift code pending.` });
+      toast.success("Purchase complete", { description: `Order ${orderId.slice(0, 8)} is in My Orders.` });
     } catch (error) {
       toast.error("Purchase failed", { description: error instanceof Error ? error.message : "Please top up first." });
     } finally {

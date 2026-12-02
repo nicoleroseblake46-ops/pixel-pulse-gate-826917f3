@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAdmin } from "@/hooks/use-admin";
 import { toast } from "sonner";
 import { orderWaitingMessage } from "@/lib/delivery";
+import { useAppSettings } from "@/hooks/use-app-settings";
 
 const client = supabase as any;
 
@@ -34,6 +35,7 @@ const getCartItems = (metadata: any): any[] => {
 };
 
 const AdminOrders = () => {
+  const { settings } = useAppSettings();
   const [editKey, setEditKey] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
   const [editMode, setEditMode] = useState<"code" | "message">("code");
@@ -84,7 +86,7 @@ const AdminOrders = () => {
         meta: String(it?.meta ?? ""),
         price: Number(it?.price ?? 0),
         delivery: it?.gift_code ? String(it.gift_code) : "",
-        waitingMessage: orderWaitingMessage(it),
+        waitingMessage: orderWaitingMessage(it, settings.delivery_waiting_message),
         itemId: String(it?.id ?? ""),
       }));
     }).filter((r) =>
@@ -94,7 +96,7 @@ const AdminOrders = () => {
       r.itemId.toLowerCase().includes(query) ||
       r.orderId.toLowerCase().includes(query)
     );
-  }, [orders, profiles, q]);
+  }, [orders, profiles, q, settings.delivery_waiting_message]);
 
   const totalRevenue = useMemo(
     () => orders.reduce((s, o) => s + Number(o.cart_total || 0), 0),

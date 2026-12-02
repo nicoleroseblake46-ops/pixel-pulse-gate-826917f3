@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { copyToClipboard } from "@/lib/clipboard";
 import { toast } from "sonner";
+import { useAppSettings } from "@/hooks/use-app-settings";
 
 interface DeliveredItem {
   id: string;
@@ -51,6 +52,7 @@ const statusCopy = (status: string, hasGiftCode: boolean) => {
 
 const MyOrders = () => {
   const { user } = useAuth();
+  const { settings } = useAppSettings();
   const [items, setItems] = useState<DeliveredItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refundDialogFor, setRefundDialogFor] = useState<string | null>(null);
@@ -136,7 +138,7 @@ const MyOrders = () => {
                         </Button>
                       </div>
                     ) : item.paymentStatus === "confirmed" ? (
-                      <span className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{item.waitingMessage}</span>
+                      <span className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{orderWaitingMessage({ delivery_message: item.waitingMessage }, settings.delivery_waiting_message)}</span>
                     ) : (
                       <span className="font-mono text-xs text-muted-foreground">—</span>
                     )}

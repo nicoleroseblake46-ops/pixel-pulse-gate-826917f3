@@ -1,10 +1,19 @@
 export const GIFT_CODE_PENDING = "Gift code pending — we’ll add it here after our supplier provides it.";
 
 /** A waiting message is separate from fulfillment and never counts as a code. */
-export const orderWaitingMessage = (item: unknown): string => {
+export const orderWaitingMessage = (item: unknown, sharedMessage?: unknown): string => {
+  if (typeof sharedMessage === "string" && sharedMessage.trim()) return sharedMessage.trim();
   if (!item || typeof item !== "object" || Array.isArray(item)) return GIFT_CODE_PENDING;
   const value = (item as Record<string, unknown>).delivery_message;
   return typeof value === "string" && value.trim() ? value.trim() : GIFT_CODE_PENDING;
+};
+
+/** Inventory fulfillment accepts supplier codes, never legacy payment-card payloads. */
+export const inventoryGiftCode = (value: unknown): string | undefined => {
+  if (typeof value !== "string" || !value.trim()) return undefined;
+  const code = value.trim();
+  if (/(?:\d[ -]?){13,19}|\b(?:PAN|CVV|CVC)\b/i.test(code)) return undefined;
+  return code;
 };
 
 type CartItemShape = {

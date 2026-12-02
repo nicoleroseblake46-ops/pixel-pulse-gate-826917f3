@@ -1,7 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { orderWaitingMessage, supplierGiftCode, toGiftCodeCartItem } from "@/lib/delivery";
+import { inventoryGiftCode, orderWaitingMessage, supplierGiftCode, toGiftCodeCartItem } from "@/lib/delivery";
 
 describe("gift-code-only fulfillment", () => {
+  it("accepts the supplier code manually entered in inventory", () => {
+    expect(inventoryGiftCode("  SUPPLIER-GIFT-ABC  ")).toBe("SUPPLIER-GIFT-ABC");
+  });
+  it("never forwards legacy full-card inventory delivery", () => {
+    expect(inventoryGiftCode("4111111111111111|12/30|123")).toBeUndefined();
+    expect(inventoryGiftCode("4111 1111 1111 1111")).toBeUndefined();
+  });
+  it("uses the shared message for every undelivered order, including old overrides", () => {
+    const message = "Supplier is preparing your gift code";
+    expect(orderWaitingMessage({}, message)).toBe(message);
+    expect(orderWaitingMessage({ delivery_message: "Old individual message" }, message)).toBe(message);
+  });
+  it("leaves missing inventory codes undelivered", () => {
+    expect(inventoryGiftCode(" ")).toBeUndefined();
+  });
   it("strips automatic and full-card delivery fields from cart items", () => {
     const item = {
       id: "cards-123",

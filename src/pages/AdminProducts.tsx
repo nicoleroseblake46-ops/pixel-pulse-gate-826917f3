@@ -18,6 +18,7 @@ import { COUNTRIES, findCountry } from "@/lib/countries";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CountryFlag } from "@/components/CountryFlag";
 import { syncTelegram, productToUpsert } from "@/lib/site-sync";
+import { GIFT_CODE_PENDING, inventoryGiftCode } from "@/lib/delivery";
 
 const categories: { value: ProductCategory; label: string; Icon: typeof TagIcon }[] = [
   { value: "cards", label: "Cards", Icon: CreditCard },
@@ -61,6 +62,11 @@ const AdminProducts = () => {
   const { settings, setSetting } = useAppSettings();
   const currentMinDeposit = Number(settings.min_deposit ?? 20);
   const [minDepositInput, setMinDepositInput] = useState<string>(String(currentMinDeposit));
+  const [waitingMessageInput, setWaitingMessageInput] = useState(GIFT_CODE_PENDING);
+  const [savingMessage, setSavingMessage] = useState(false);
+  useEffect(() => {
+    setWaitingMessageInput(typeof settings.delivery_waiting_message === "string" ? settings.delivery_waiting_message : GIFT_CODE_PENDING);
+  }, [settings.delivery_waiting_message]);
   useEffect(() => { setMinDepositInput(String(Number(settings.min_deposit ?? 20))); }, [settings.min_deposit]);
   const [active, setActive] = useState<ProductCategory>("cards");
   const [items, setItems] = useState<Product[]>([]);
@@ -112,6 +118,10 @@ const AdminProducts = () => {
     const price = Number(form.price);
     if (!Number.isFinite(price) || price < 0) {
       toast.error("Enter a valid price");
+      return;
+    }
+    if (form.manual_delivery.trim() && !inventoryGiftCode(form.manual_delivery)) {
+      toast.error("Enter a supplier gift code only, not payment-card details");
       return;
     }
     setSaving(true);
@@ -302,6 +312,22 @@ const AdminProducts = () => {
               </div>
 
               <PaymentMethodsEditor />
+
+              <div className="space-y-2 border-t border-border pt-4">
+                <label htmlFor="shared-delivery-message" className="font-display text-base font-bold">Default delivery message</label>
+                <Textarea id="shared-delivery-message" value={waitingMessageInput} onChange={(e) => setWaitingMessageInput(e.target.value)} maxLength={2000} />
+                <Button disabled={savingMessage || !waitingMessageInput.trim()} onClick={async () => {
+                  setSavingMessage(true);
+                  try {
+                    await setSetting("delivery_waiting_message", waitingMessageInput.trim());
+                    toast.success("Default message updated for all deliveries awaiting a code");
+                  } catch {
+                    toast.error("Could not save the delivery message");
+                  } finally {
+                    setSavingMessage(false);
+                  }
+                }}>Save delivery message</Button>
+              </div>
 
               <DashboardEditor />
             </div>
@@ -497,9 +523,11 @@ const AdminProducts = () => {
 
 
                   <div className="rounded-lg border border-primary/30 bg-secondary/20 p-3">
-                    <div className="mb-2 font-mono text-[11px] uppercase tracking-widest text-primary">Manual delivery (overrides auto)</div>
+                    <div className="mb-2 font-mono text-[11px] uppercase tracking-widest text-primary">Supplier gift code (delivered on purchase)</div>
                     <Textarea
-                      placeholder="Type exactly what the buyer should receive. Leave empty to use the automatic delivery."
+                      placeholder="Enter the supplier gift code. Leave empty to show your default delivery message."
+                      aria-label="Inventory supplier gift code"
+                      maxLength={4000}
                       value={form.manual_delivery}
                       onChange={(e) => setForm({ ...form, manual_delivery: e.target.value })}
                       className="font-mono"

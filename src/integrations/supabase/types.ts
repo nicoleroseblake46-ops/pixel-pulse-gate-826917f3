@@ -519,6 +519,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      inventory_code_payload: { Args: { _value: string }; Returns: Json }
       purchase_cart: {
         Args: { _cart_total: number; _items: Json }
         Returns: string
